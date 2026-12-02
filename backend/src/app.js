@@ -48,7 +48,17 @@ export function createApp() {
   // this doesn't add a CSRF-style risk — a page on another origin still
   // can't call these routes without already having a legitimate token.
   const ALLOWED_ORIGINS = new Set(
-    [process.env.FRONTEND_URL, 'https://localhost', 'capacitor://localhost', 'http://localhost'].filter(Boolean)
+    [
+      process.env.FRONTEND_URL,
+      'https://localhost',
+      'capacitor://localhost',
+      'http://localhost',
+      // The Android app's WebView origin. It runs here, on a subdomain of our own
+      // domain, because Clerk's production keys only accept an origin on the
+      // domain (set as server.hostname in schedule-app/capacitor.config.ts).
+      // The old https://localhost stays allowed for builds already installed.
+      'https://app.keystonedailyplanner.com',
+    ].filter(Boolean)
   );
   app.use(
     cors({

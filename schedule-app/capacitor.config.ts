@@ -21,13 +21,15 @@ const config: CapacitorConfig = {
     // needs that domain added here too.
     // The second entry is the production Clerk instance on keystonedailyplanner.com (its sign-in
     // pages live on clerk. and accounts. subdomains of it).
-    // PLANNED (release 2, not yet applied): Clerk's production keys only accept
-    // requests from an origin on our own domain, but the app runs at
-    // https://localhost. Setting `hostname: 'app.keystonedailyplanner.com'` here fixes
-    // that, and also moves the WebView's localStorage to a new, empty origin. The
-    // on-device mirror (src/data/localMirror.js) exists so that move loses nothing:
-    // release 1 copies the data to a private file, release 2 restores from it. Don't
-    // change the hostname until release 1 has reached everyone.
+    // The WebView's own origin. Clerk's production keys only accept requests from
+    // an origin on our own domain, and Capacitor's default (https://localhost)
+    // isn't. Nothing is ever fetched from this host: Capacitor serves the app's
+    // bundled files for it locally. Do not add a DNS record for it, or anyone who
+    // controlled that record could serve a page the backend's CORS list trusts.
+    // Moving the origin starts the WebView's localStorage empty; the on-device
+    // mirror (src/data/localMirror.js) restores the person's data on first launch.
+    // The backend (backend/src/app.js) must list this same origin.
+    hostname: 'app.keystonedailyplanner.com',
     allowNavigation: ['*.clerk.accounts.dev', '*.keystonedailyplanner.com', 'keystonedailyplanner.com'],
   },
   plugins: {
