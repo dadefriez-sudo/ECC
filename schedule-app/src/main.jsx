@@ -8,6 +8,7 @@ import App from './App.jsx';
 import { StoreProvider } from './data/store.jsx';
 import { ToastProvider } from './data/toast.jsx';
 import { CLERK_ENABLED } from './data/clerkConfig.js';
+import { restoreFromMirrorIfNeeded, abortRestore } from './data/localMirror.js';
 import './styles.css';
 
 // Google refuses to run its own sign-in inside an embedded app WebView (a
@@ -31,19 +32,41 @@ const Root = ({ children }) =>
     children
   );
 
-createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <Root>
-      <HashRouter>
-        <StoreProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
-        </StoreProvider>
-      </HashRouter>
-    </Root>
-  </React.StrictMode>
-);
+function renderApp() {
+  createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <Root>
+        <HashRouter>
+          <StoreProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </StoreProvider>
+        </HashRouter>
+      </Root>
+    </React.StrictMode>
+  );
+}
+
+// Before the app first reads its data: if this web origin has none but the app's
+// private on-device copy does (see localMirror.js), put it back. Never throws,
+// and never holds the launch for more than a few seconds.
+let started = false;
+const start = () => {
+  if (started) return;
+  started = true;
+  renderApp();
+};
+const giveUp = setTimeout(() => {
+  abortRestore();
+  start();
+}, 8000);
+restoreFromMirrorIfNeeded()
+  .catch(() => {})
+  .finally(() => {
+    clearTimeout(giveUp);
+    start();
+  });
 
 // The app has deliberately never had a launch splash of its own (see the
 // comment in App.jsx) — the native shell's splash screen (shown instantly by

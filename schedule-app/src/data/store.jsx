@@ -3,6 +3,7 @@ import { recordAction } from './activityLog.js';
 import { makeSeed } from './seed.js';
 import { uid, todayISO, DEFAULT_KIND_COLORS, eventContactIds, withContactIds } from './helpers.js';
 import { DEFAULT_HOME_BLOCKS } from './homeBlocks.js';
+import { scheduleMirror } from './localMirror.js';
 
 const STORAGE_KEY = 'compass.data.v1';
 
@@ -598,6 +599,9 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // Keeps the private on-device copy (localMirror.js) up to date. Debounced,
+      // and a no-op on the web build.
+      scheduleMirror();
     } catch {
       /* storage full or unavailable — app still works for the session */
     }
