@@ -4409,6 +4409,33 @@ textarea {
   cursor: pointer;
   text-align: left;
 }
+/* A goal reminder row has a check beside it: +1 to the goal, and this time is
+   dismissed for today. */
+.reminder-item {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.reminder-item .reminder-row {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.reminder-check {
+  flex: none;
+  width: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.reminder-check:active {
+  transform: scale(0.92);
+}
 .reminder-kind {
   font-size: 10px;
   font-weight: 800;
@@ -8015,10 +8042,14 @@ body[data-assistant='on'] .conflict-list {
   background: transparent;
   font-weight: 650;
 }
-.layout-chips .quick-chip--go {
+.layout-chips .quick-chip--go,
+.layout-chips .quick-chip--add {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   color: var(--accent);
+}
+.layout-chips .quick-chip:disabled {
+  opacity: 0.4;
 }
 
 /* Favorite star on the contact page (it used to live on every list row). */

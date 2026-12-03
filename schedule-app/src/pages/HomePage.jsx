@@ -26,6 +26,7 @@ import { successTick, selectTick } from '../data/haptics.js';
 import { computeWeeklyRecap } from '../data/weeklyRecap.js';
 import { computeNudges } from '../data/nudges.js';
 import { useEdgeFade } from '../data/useEdgeFade.js';
+import { loadDismissed, goalReminderId, dismissGoalReminder, undismissGoalReminder } from '../data/reminderDismiss.js';
 import { useToast } from '../data/toast.jsx';
 import { useSmartAdd } from '../data/useSmartAdd.js';
 import AnimatedNumber from '../components/AnimatedNumber.jsx';
@@ -270,8 +271,12 @@ export default function HomePage() {
   // done yet — goals, tasks, and today's events (including recurring ones,
   // and regardless of whether a reminder lead time is set — any event
   // happening today is worth surfacing here, not just ones with a reminder).
+  // Goal reminder times checked off today (see reminderDismiss.js). The counter
+  // only exists to re-run the list when one is added or undone.
+  const [dismissVersion, setDismissVersion] = useState(0);
   const reminders = useMemo(() => {
     const out = [];
+    const dismissed = loadDismissed(today);
     for (const g of state.goals) {
       if (!g.reminder?.times?.length) continue;
       const isDaily = (g.period || 'weekly') === 'daily';
@@ -279,6 +284,7 @@ export default function HomePage() {
       const key = isDaily ? today : weekKey(new Date());
       if ((g.progress?.[key] || 0) >= g.target) continue;
       for (const time of g.reminder.times) {
+        if (dismissed.has(goalReminderId(g.id, time))) continue;
         out.push({ kind: 'goal', id: `${g.id}:${time}`, goalId: g.id, label: g.title, time });
       }
     }
@@ -300,7 +306,7 @@ export default function HomePage() {
       }
     }
     return out.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')).slice(0, 6);
-  }, [state.goals, state.tasks, state.events, today]);
+  }, [state.goals, state.tasks, state.events, today, dismissVersion]);
 
   // --- Tasks ---
   const [newTaskText, setNewTaskText] = useState('');
@@ -593,6 +599,29 @@ export default function HomePage() {
   // The old Classic stack is gone; anyone still on it gets Today.
   const savedHomeStyle = state.settings?.homeStyle === 'classic' ? 'today' : state.settings?.homeStyle || 'today';
   const homeStyle = savedHomeStyle === 'bento' && !isPro ? 'today' : savedHomeStyle;
+  // The check on a goal reminder: log one toward the goal and hide just this
+  // time for today. It comes back tomorrow, and the goal's other times stay.
+  const checkOffReminder = (r) => {
+    const g = state.goals.find((x) => x.id === r.goalId);
+    if (!g) return;
+    const key = (g.period || 'weekly') === 'daily' ? today : weekKey(new Date());
+    const before = g.progress?.[key] || 0;
+    const next = before + 1;
+    dismissGoalReminder(g.id, r.time, today);
+    setDismissVersion((v) => v + 1);
+    actions.setGoalProgress(g.id, key, next);
+    if (next >= g.target) successTick();
+    else selectTick();
+    showToast(
+      next >= g.target ? `${g.title} done` : `+1 ${g.title} (${next}/${g.target}). ${formatTime(r.time)} is back tomorrow`,
+      'Undo',
+      () => {
+        undismissGoalReminder(g.id, r.time, today);
+        setDismissVersion((v) => v + 1);
+        actions.setGoalProgress(g.id, key, before);
+      }
+    );
+  };
   const openItem = (r) => {
     if (r.kind === 'goal') navigate('/goals', { state: { openGoalId: r.goalId } });
     else if (r.kind === 'event') navigate('/planner', { state: { openEventId: r.occId, openEventDate: r.occDate } });
@@ -861,7 +890,7 @@ export default function HomePage() {
           <span className="detail-label"><Icon name="bell" /> Important reminders</span>
           <ul className="reminder-list">
             {reminders.map((r) => (
-              <li key={`${r.kind}:${r.id}`}>
+              <li key={`${r.kind}:${r.id}`} className="reminder-item">
                 <button
                   className="reminder-row"
                   onClick={() => openItem(r)}
@@ -870,6 +899,15 @@ export default function HomePage() {
                   <span className="reminder-label">{r.label}</span>
                   {r.time && <span className="reminder-time">{formatTime(r.time)}</span>}
                 </button>
+                {r.kind === 'goal' && (
+                  <button
+                    className="reminder-check"
+                    onClick={() => checkOffReminder(r)}
+                    aria-label={`Add one to ${r.label} and dismiss the ${formatTime(r.time)} reminder for today`}
+                  >
+                    <Icon name="check" size={18} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -23,6 +23,7 @@ import { contactDatesOn, contactDateLabel } from './contactDates.js';
 import { REVIEW_FROM_HOUR } from './weeklyReview.js';
 import { ACTION_TYPE } from './notificationActions.js';
 import { followUpEnabled } from './eventFollowUp.js';
+import { isGoalReminderDismissed } from './reminderDismiss.js';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -212,6 +213,7 @@ export function runReminderScan(state) {
   for (const g of state.goals || []) {
     if (!goalRemindsOn(g, today)) continue; // not due today, or already met
     for (const time of g.reminder?.times || []) {
+      if (isGoalReminderDismissed(g.id, time, today)) continue; // checked off from Home
       const due = timeToMinutes(time);
       if (nowMin >= due && nowMin - due <= 30) {
         fire(`goal:${g.id}:${time}:${today}`, 'Goal reminder', `Time for: ${g.title}`);
@@ -343,6 +345,7 @@ export async function scheduleNativeReminders(state) {
   for (const g of state.goals || []) {
     if (!goalRemindsOn(g, today)) continue;
     for (const time of g.reminder?.times || []) {
+      if (isGoalReminderDismissed(g.id, time, today)) continue; // checked off from Home
       const due = timeToMinutes(time);
       if (due < nowMin) continue;
       upcoming.push({

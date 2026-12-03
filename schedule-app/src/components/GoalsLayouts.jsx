@@ -35,8 +35,13 @@ function unitFor(unit, n) {
 
 const isMet = (g, key) => (g.progress?.[key] || 0) >= g.target || (g.frozenKeys || []).includes(key);
 
-function CountChips({ g, value, k, h }) {
-  if (g.target < 10 || value >= g.target) return null;
+// For a goal with a target above one, today's rows pass `step` so there is a
+// plain -1 / +1 (add up events through the day, like the classic stepper); the
+// bigger +5 / +10 / Custom / Done chips still only appear for targets of 10+.
+function CountChips({ g, value, k, h, step }) {
+  const stepper = step && g.target > 1;
+  if (value >= g.target) return null;
+  if (!stepper && g.target < 10) return null;
   const typing = h.typing?.id === g.id;
   return (
     <div className="quick-chips layout-chips">
@@ -58,17 +63,31 @@ function CountChips({ g, value, k, h }) {
         </>
       ) : (
         <>
-          <button className="quick-chip" onClick={() => h.applyDelta(g.id, k, 5)}>+5</button>
+          {stepper && (
+            <button className="quick-chip" disabled={value <= 0} onClick={() => h.applyDelta(g.id, k, -1)} aria-label={`Take one off ${g.title}`}>
+              −1
+            </button>
+          )}
+          {stepper && (
+            <button className="quick-chip quick-chip--add" onClick={() => h.applyDelta(g.id, k, 1)} aria-label={`Add one to ${g.title}`}>
+              +1
+            </button>
+          )}
+          {g.target >= 10 && <button className="quick-chip" onClick={() => h.applyDelta(g.id, k, 5)}>+5</button>}
           {g.target >= 20 && <button className="quick-chip" onClick={() => h.applyDelta(g.id, k, 10)}>+10</button>}
-          <button className="quick-chip" onClick={() => h.setTyping({ id: g.id, value: String(value), key: k })}>Custom</button>
-          <button className="quick-chip quick-chip--go" onClick={() => h.setProgress(g.id, k, g.target)}>Done</button>
+          {g.target >= 10 && (
+            <button className="quick-chip" onClick={() => h.setTyping({ id: g.id, value: String(value), key: k })}>Custom</button>
+          )}
+          {g.target >= 10 && (
+            <button className="quick-chip quick-chip--go" onClick={() => h.setProgress(g.id, k, g.target)}>Done</button>
+          )}
         </>
       )}
     </div>
   );
 }
 
-// A circle you tap to finish (or un-finish) a goal. For a counter goal it
+// A circle you tap for a goal: yes/no goals toggle, counter goals add one. For a counter goal it
 // fills like a ring as progress builds.
 function GoalCircle({ g, value, k, h }) {
   const done = value >= g.target;
@@ -78,9 +97,11 @@ function GoalCircle({ g, value, k, h }) {
       className={`gcirc${done ? ' gcirc--on' : ''}`}
       style={{ '--p': pct }}
       data-haptic={done ? 'select' : 'none'}
-      onClick={() => (g.target === 1 ? h.applyDelta(g.id, k, done ? -1 : 1) : h.setProgress(g.id, k, done ? 0 : g.target))}
+      // A yes/no goal toggles. A counter adds one per tap (and a tap on a
+      // finished one takes one off), so it can be built up through the day.
+      onClick={() => h.applyDelta(g.id, k, done ? -1 : 1)}
       aria-pressed={done}
-      aria-label={done ? `Undo ${g.title}` : `Mark ${g.title} done`}
+      aria-label={g.target === 1 ? (done ? `Undo ${g.title}` : `Mark ${g.title} done`) : done ? `Take one off ${g.title}` : `Add one to ${g.title}`}
     >
       {done && <Icon name="check" size={18} />}
     </button>
@@ -170,7 +191,7 @@ export function CalmView({ h }) {
                 <Pips g={g} />
               </button>
             </div>
-            <CountChips g={g} value={value} k={todayKey} h={h} />
+            <CountChips g={g} value={value} k={todayKey} h={h} step />
           </div>
         );
       })}
@@ -248,7 +269,7 @@ export function StreakView({ h }) {
             {g.target > 1 && !done && (
               <div className="progress-track sk-bar"><div className="progress-fill" style={{ width: `${Math.round((value / g.target) * 100)}%` }} /></div>
             )}
-            <CountChips g={g} value={value} k={todayKey} h={h} />
+            <CountChips g={g} value={value} k={todayKey} h={h} step />
           </div>
         );
       })}
